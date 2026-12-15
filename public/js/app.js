@@ -268,6 +268,15 @@
     } else {
       bellBadge.hidden = true;
     }
+
+    const latestTs = [kpis.last_scan_at, kpis.last_heartbeat_at]
+      .filter(Boolean)
+      .sort()
+      .pop();
+    const sseText = document.getElementById('sse-status-text');
+    if (sseText && sseText.textContent !== 'Reconnecting...') {
+      sseText.textContent = latestTs ? `Live • Synced (${timeAgo(latestTs)})` : 'Live • Synced';
+    }
   }
 
   function renderKpis() {

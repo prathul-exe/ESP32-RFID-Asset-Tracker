@@ -19,7 +19,7 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Helper to process an RFID scan (used by /api/scan and /api/simulate-scan)
-function handleScan(roomId, rawUid) {
+function handleScan(roomId, rawUid, { source = 'http', rssi = null } = {}) {
   const db = readDb();
   refreshNodeStatuses(db);
 
@@ -42,6 +42,9 @@ function handleScan(roomId, rawUid) {
   if (node) {
     node.last_heartbeat = now;
     node.status = 'online';
+    if (typeof rssi === 'number') {
+      node.rssi = rssi;
+    }
   }
 
   let logEntry;
@@ -62,6 +65,7 @@ function handleScan(roomId, rawUid) {
       room_id: roomId,
       previous_room_id: prevRoomId,
       event_type: eventType,
+      source,
       resolved: true,
     };
     db.logs.unshift(logEntry);
@@ -88,6 +92,7 @@ function handleScan(roomId, rawUid) {
       room_id: roomId,
       previous_room_id: null,
       event_type: 'unregistered',
+      source,
       resolved: false,
     };
     db.logs.unshift(logEntry);
@@ -101,17 +106,21 @@ function handleScan(roomId, rawUid) {
       room,
     };
     broadcast('scan', payload);
+    broadcast('unregistered_tag', payload);
     return { status: 200, data: payload };
   }
 }
 
 // 1. POST /api/scan
 app.post('/api/scan', (req, res) => {
-  const { room_id, tag_uid } = req.body || {};
+  const { room_id, tag_uid, source, rssi } = req.body || {};
   if (!room_id || !tag_uid) {
     return res.status(400).json({ error: 'Both room_id and tag_uid are required.' });
   }
-  const result = handleScan(String(room_id).trim().toUpperCase(), tag_uid);
+  const result = handleScan(String(room_id).trim().toUpperCase(), tag_uid, {
+    source: source ? String(source) : 'http',
+    rssi: typeof rssi === 'number' ? rssi : null,
+  });
   if (result.error) {
     return res.status(result.status).json({ error: result.error });
   }
@@ -193,6 +202,12 @@ app.get('/api/dashboard', (req, res) => {
     };
   });
 
+  const latestHeartbeat = db.nodes
+    .map((n) => n.last_heartbeat)
+    .filter(Boolean)
+    .sort()
+    .pop() || null;
+
   res.json({
     kpis: {
       tracked_equipment: db.equipment.length,
@@ -202,6 +217,7 @@ app.get('/api/dashboard', (req, res) => {
       total_logs: db.logs.length,
       unknown_alerts: unresolvedAlerts.length,
       last_scan_at: db.logs[0]?.timestamp || null,
+      last_heartbeat_at: latestHeartbeat,
     },
     rooms,
     nodes: db.nodes,
