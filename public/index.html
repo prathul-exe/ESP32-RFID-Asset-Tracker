@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MedTrack RFID — 5-Room Medical Equipment Tracker</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+  globalThis.tailwind = globalThis.tailwind || {};
+  globalThis.tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        colors: {
+          'primary': '#0F766E',
+          'on-primary': '#FFFFFF',
+          'primary-hover': '#0D645D',
+          'primary-container': '#F0FDFA',
+          'on-primary-container': '#0F766E',
+          'canvas': '#F8FAFC',
+          'surface': '#FFFFFF',
+          'on-surface': '#0F172A',
+          'on-surface-muted': '#64748B',
+          'surface-subtle': '#F1F5F9',
+          'border-subtle': '#E2E8F0',
+          'border-strong': '#CBD5E1',
+          'success': '#05875F',
+          'success-container': '#ECFDF5',
+          'on-success-container': '#04835C',
+          'info': '#027DBC',
+          'info-container': '#E0F2FE',
+          'on-info-container': '#0273AE',
+          'warning': '#B36205',
+          'warning-container': '#FEF3C7',
+          'on-warning-container': '#A75C05',
+          'error': '#DC2626',
+          'error-container': '#FEF2F2',
+          'on-error-container': '#D92626',
+          'error-border': '#FECDD3',
+          'room-1-bg': '#EFF6FF',
+          'room-1-text': '#1D4ED8',
+          'room-1-border': '#BFDBFE',
+          'room-2-bg': '#FFF1F2',
+          'room-2-text': '#BE123C',
+          'room-2-border': '#FECDD3',
+          'room-3-bg': '#F5F3FF',
+          'room-3-text': '#6D28D9',
+          'room-3-border': '#DDD6FE',
+          'room-4-bg': '#F0FDFA',
+          'room-4-text': '#0F766E',
+          'room-4-border': '#99F6E4',
+          'room-5-bg': '#F1F5F9',
+          'room-5-text': '#334155',
+          'room-5-border': '#CBD5E1',
+        },
+        borderRadius: {
+          'sm': '4px',
+          'DEFAULT': '8px',
+          'md': '8px',
+          'lg': '12px',
+          'full': '9999px',
+        },
+        spacing: {
+          'xs': '4px',
+          'sm': '8px',
+          'md': '12px',
+          'base': '16px',
+          'lg': '20px',
+          'xl': '24px',
+          '2xl': '32px',
+        },
+        fontFamily: {
+          'headline': ['"Inter"', 'sans-serif'],
+          'kpi': ['"Inter"', 'sans-serif'],
+          'body': ['"Inter"', 'sans-serif'],
+          'label': ['"Inter"', 'sans-serif'],
+          'mono': ['"JetBrains Mono"', 'monospace'],
+        },
+        fontSize: {
+          'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '600' }],
+          'headline-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+          'kpi-value': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+          'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+          'body-strong': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+          'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+          'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+          'mono-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+          'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        },
+        transitionDuration: {
+          'state-change': '120ms',
+          'surface-enter': '200ms',
+          'surface-exit': '150ms',
+        },
+        transitionTimingFunction: {
+          'state-change': 'ease-out',
+          'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+          'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        },
+      },
+    },
+  };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @keyframes flashTeal {
+      0% { border-color: #0F766E; background-color: #F0FDFA; box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15); }
+      100% { border-color: #E2E8F0; background-color: #FFFFFF; box-shadow: none; }
+    }
+    .room-flash { animation: flashTeal 1.6s ease-out; }
+  </style>
+</head>
+<body class="bg-canvas text-on-surface font-body antialiased">
+  <div class="min-h-screen flex bg-canvas">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="mobile-sidebar-backdrop" hidden class="fixed inset-0 z-40 bg-on-surface/40 lg:hidden"></div>
+
+    <!-- Fixed Left Sidebar -->
+    <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-[240px] shrink-0 bg-surface border-r border-border-subtle flex flex-col justify-between min-h-screen -translate-x-full lg:translate-x-0 lg:static transition-transform duration-surface-enter">
+      <div class="flex flex-col">
+        <!-- Brand Header -->
+        <div class="h-16 px-lg flex items-center justify-between border-b border-border-subtle">
+          <div class="flex items-center gap-md">
+            <div class="w-8 h-8 rounded-md bg-primary text-on-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">sensors</span>
+            </div>
+            <div class="flex items-center gap-xs">
+              <span class="font-headline text-headline-md text-on-surface">MedTrack</span>
+              <span class="font-mono text-mono-sm text-primary bg-primary-container px-xs py-xs rounded-sm">RFID</span>
+            </div>
+          </div>
+          <button type="button" id="close-mobile-menu-btn" aria-label="Close navigation" class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-md text-on-surface-muted hover:bg-surface-subtle">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- Primary Nav Links -->
+        <nav aria-label="Primary Navigation" class="p-md flex flex-col gap-xs">
+          <a href="#live-rooms" data-nav="live-rooms" class="nav-link bg-primary-container text-on-primary-container font-body text-body-strong rounded-md px-md py-sm flex items-center gap-md">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">grid_view</span>
+            <span>Live Rooms</span>
+          </a>
+          <a href="#equipment-locator" data-nav="equipment-locator" class="nav-link text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle font-body text-body-md rounded-md px-md py-sm flex items-center gap-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">medical_services</span>
+            <span>Equipment Locator</span>
+          </a>
+          <a href="#esp32-nodes" data-nav="esp32-nodes" class="nav-link text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle font-body text-body-md rounded-md px-md py-sm flex items-center gap-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">router</span>
+            <span>ESP32 Nodes</span>
+          </a>
+          <a href="#movement-logs" data-nav="movement-logs" class="nav-link text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle font-body text-body-md rounded-md px-md py-sm flex items-center gap-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">history</span>
+            <span>Movement Logs</span>
+          </a>
+          <a href="#settings" data-nav="settings" class="nav-link text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle font-body text-body-md rounded-md px-md py-sm flex items-center gap-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
+            <span>Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Bottom Sidebar Status Card -->
+      <div class="p-md border-t border-border-subtle">
+        <a href="#esp32-nodes" id="sidebar-node-card" class="bg-success-container border border-border-subtle rounded-md p-md flex items-center justify-between hover:opacity-90 transition-opacity">
+          <div class="flex items-center gap-sm">
+            <span id="sidebar-node-dot" class="w-2 h-2 rounded-full bg-success animate-pulse shrink-0" aria-hidden="true"></span>
+            <span id="sidebar-node-text" class="font-label text-label-md text-on-success-container tabular-nums">5 / 5 ESP32 Online</span>
+          </div>
+          <span id="sidebar-node-badge" class="font-mono text-mono-sm text-on-success-container">OK</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Sticky Top Utility Bar -->
+      <header class="h-16 bg-surface border-b border-border-subtle px-xl flex items-center justify-between gap-base sticky top-0 z-30">
+        <div class="flex items-center gap-md shrink-0">
+          <button type="button" id="mobile-menu-btn" aria-label="Toggle navigation" class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-md text-on-surface-muted hover:bg-surface-subtle">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+          </button>
+          <h1 id="page-title" class="font-headline text-headline-lg text-on-surface">Live Rooms</h1>
+        </div>
+
+        <!-- Global Quick-Locate Search Bar -->
+        <div class="flex-1 max-w-md relative">
+          <label class="relative flex items-center w-full">
+            <span class="sr-only">Find equipment by name, asset code, or RFID UID</span>
+            <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute left-md pointer-events-none" aria-hidden="true">search</span>
+            <input id="global-search-input" type="search" placeholder="Find equipment by name, code, or RFID UID..." autocomplete="off" class="w-full rounded-md border border-border-subtle bg-canvas pl-2xl pr-md py-sm text-body-md text-on-surface placeholder:text-on-surface-muted focus:bg-surface focus:border-primary focus:ring-1 focus:ring-primary">
+          </label>
+          <div id="global-search-results" hidden class="absolute left-0 right-0 mt-xs bg-surface border border-border-subtle rounded-lg shadow-lg z-40 divide-y divide-border-subtle max-h-80 overflow-y-auto"></div>
+        </div>
+
+        <!-- Right Utility Controls -->
+        <div class="flex items-center gap-md shrink-0">
+          <span id="sse-status-pill" class="hidden sm:inline-flex items-center gap-xs px-md py-xs rounded-full bg-success-container text-on-success-container font-label text-label-md">
+            <span id="sse-status-dot" class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+            <span id="sse-status-text">Live • Synced</span>
+          </span>
+          <button type="button" id="alert-bell-btn" aria-label="Unregistered tag alerts" title="View unregistered tag alerts" class="relative inline-flex items-center justify-center w-9 h-9 rounded-md border border-border-subtle bg-surface text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
+            <span id="alert-bell-badge" hidden class="absolute -top-1 -right-1 px-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm tabular-nums border border-surface">0</span>
+          </button>
+          <button id="open-register-btn" type="button" class="inline-flex items-center justify-center gap-xs px-base py-sm rounded-md bg-primary text-on-primary hover:bg-primary-hover transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+            <span class="font-body text-body-strong hidden sm:inline">Register Equipment</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Page Workspace -->
+      <main class="flex-1 p-xl flex flex-col gap-xl max-w-[1440px] w-full mx-auto">
+        <!-- ==================== VIEW 1: LIVE ROOMS ==================== -->
+        <section id="view-live-rooms" class="app-view flex flex-col gap-xl">
+          <!-- Top KPI Strip -->
+          <section aria-label="Operational Summary" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-base items-stretch">
+            <article class="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col justify-between gap-xs h-full">
+              <header class="flex items-center justify-between">
+                <span class="font-label text-label-md text-on-surface-muted">Tracked Equipment</span>
+                <span class="material-symbols-outlined text-[18px] text-on-surface-muted" aria-hidden="true">medical_services</span>
+              </header>
+              <div id="kpi-tracked" class="font-kpi text-kpi-value text-on-surface tabular-nums">0</div>
+              <p class="font-label text-label-md text-on-surface-muted">Across 5 rooms</p>
+            </article>
+
+            <article class="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col justify-between gap-xs h-full">
+              <header class="flex items-center justify-between">
+                <span class="font-label text-label-md text-on-surface-muted">ESP32 Readers Online</span>
+                <span id="kpi-nodes-dot" class="w-2.5 h-2.5 rounded-full bg-success" aria-hidden="true"></span>
+              </header>
+              <div id="kpi-nodes" class="font-kpi text-kpi-value text-on-surface tabular-nums">5 / 5</div>
+              <p id="kpi-nodes-sub" class="font-label text-label-md text-on-success-container">All readers active</p>
+            </article>
+
+            <article class="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col justify-between gap-xs h-full">
+              <header class="flex items-center justify-between">
+                <span class="font-label text-label-md text-on-surface-muted">Scans Today</span>
+                <span class="material-symbols-outlined text-[18px] text-on-surface-muted" aria-hidden="true">nfc</span>
+              </header>
+              <div id="kpi-scans" class="font-kpi text-kpi-value text-on-surface tabular-nums">0</div>
+              <p id="kpi-scans-sub" class="font-label text-label-md text-on-surface-muted tabular-nums">Waiting for scans</p>
+            </article>
+
+            <article class="bg-surface border border-border-subtle rounded-lg p-lg flex flex-col justify-between gap-xs h-full">
+              <header class="flex items-center justify-between">
+                <span class="font-label text-label-md text-on-surface-muted">Alerts / Unknown Tags</span>
+                <span id="kpi-alerts-pill" class="inline-flex items-center px-sm py-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-md">Action</span>
+              </header>
+              <div id="kpi-alerts" class="font-kpi text-kpi-value text-on-surface tabular-nums">0</div>
+              <p id="kpi-alerts-sub" class="font-label text-label-md text-on-warning-container">0 unregistered UIDs</p>
+            </article>
+          </section>
+
+          <!-- Two-Column Workspace -->
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-xl items-start">
+            <!-- Left Column: 5-Room Live Equipment Grid -->
+            <section class="xl:col-span-8 flex flex-col gap-base">
+              <div class="flex flex-wrap items-center justify-between gap-md">
+                <div class="flex items-center gap-md">
+                  <h2 class="font-headline text-headline-md text-on-surface">Live Equipment by Room</h2>
+                  <div class="flex items-center gap-xs" role="group" aria-label="Room filter">
+                    <button type="button" data-room-filter="all" class="room-filter-btn px-md py-xs rounded-full bg-primary text-on-primary font-label text-label-md transition-colors duration-state-change">All 5 Rooms</button>
+                    <button type="button" data-room-filter="alerts" class="room-filter-btn px-md py-xs rounded-full bg-surface border border-border-subtle text-on-surface-muted hover:text-on-surface font-label text-label-md transition-colors duration-state-change">Alerts Only</button>
+                  </div>
+                </div>
+                <div class="relative w-full sm:w-56">
+                  <span class="material-symbols-outlined text-[16px] text-on-surface-muted absolute left-md top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">filter_list</span>
+                  <input id="room-filter-input" type="search" placeholder="Filter rooms or gear..." class="w-full rounded-md border border-border-subtle bg-surface pl-2xl pr-md py-xs text-body-md text-on-surface placeholder:text-on-surface-muted focus:border-primary focus:ring-1 focus:ring-primary">
+                </div>
+              </div>
+
+              <div id="rooms-grid" class="grid grid-cols-1 md:grid-cols-2 gap-base items-stretch"></div>
+            </section>
+
+            <!-- Right Column: Live RFID Scan Feed -->
+            <aside class="xl:col-span-4 bg-surface border border-border-subtle rounded-lg p-lg flex flex-col gap-base">
+              <header class="flex items-center justify-between border-b border-border-subtle pb-md">
+                <div class="flex items-center gap-sm">
+                  <h2 class="font-headline text-headline-md text-on-surface">Live Scan Feed</h2>
+                </div>
+                <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-success-container text-on-success-container font-label text-label-md">
+                  <span class="w-1.5 h-1.5 rounded-full bg-success animate-pulse" aria-hidden="true"></span>
+                  Listening
+                </span>
+              </header>
+
+              <ul id="live-scan-feed" class="flex flex-col gap-md"></ul>
+
+              <a href="#movement-logs" id="view-all-logs-link" class="text-center font-body text-body-strong text-primary hover:text-primary-hover pt-xs">
+                View All Scan Logs →
+              </a>
+            </aside>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 2: EQUIPMENT LOCATOR ==================== -->
+        <section id="view-equipment-locator" hidden class="app-view flex flex-col gap-lg">
+          <div class="bg-surface border border-border-subtle rounded-lg p-lg flex flex-wrap items-center justify-between gap-md">
+            <div class="flex flex-wrap items-center gap-md flex-1">
+              <div class="relative min-w-[220px] flex-1 max-w-sm">
+                <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute left-md top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+                <input id="locator-search" type="search" placeholder="Search name, asset code, or UID..." class="w-full rounded-md border border-border-subtle bg-canvas pl-2xl pr-md py-sm text-body-md text-on-surface focus:bg-surface focus:border-primary focus:ring-1 focus:ring-primary">
+              </div>
+              <select id="locator-room-filter" class="rounded-md border border-border-subtle bg-surface px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
+                <option value="ALL">All Rooms</option>
+              </select>
+              <select id="locator-category-filter" class="rounded-md border border-border-subtle bg-surface px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
+                <option value="ALL">All Categories</option>
+                <option value="Monitoring">Monitoring</option>
+                <option value="Life Support">Life Support</option>
+                <option value="Infusion">Infusion</option>
+                <option value="Diagnostics">Diagnostics</option>
+                <option value="Mobility">Mobility</option>
+              </select>
+              <select id="locator-status-filter" class="rounded-md border border-border-subtle bg-surface px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
+                <option value="ALL">All Statuses</option>
+                <option value="Available">Available</option>
+                <option value="In Use">In Use</option>
+                <option value="Maintenance">Maintenance</option>
+              </select>
+            </div>
+            <span id="locator-count" class="font-label text-label-md text-on-surface-muted tabular-nums">0 items</span>
+          </div>
+
+          <div class="bg-surface border border-border-subtle rounded-lg overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-border-subtle bg-canvas">
+                    <th class="px-lg py-md font-label text-label-md text-on-surface-muted">Equipment</th>
+                    <th class="px-lg py-md font-label text-label-md text-on-surface-muted">Asset Code</th>
+                    <th class="px-lg py-md font-label text-label-md text-on-surface-muted">RFID Tag UID</th>
+                    <th class="px-lg py-md font-label text-label-md text-on-surface-muted">Category</th>
+                    <th class="px-lg py-md font-label text-label-md text-on-surface-muted">Current Room</th>
+                    <th class="px-lg py-md font-label text-label-md text-on-surface-muted">Status</th>
+                    <th class="px-lg py-md font-label text-label-md text-on-surface-muted">Last Scanned</th>
+                    <th class="px-lg py-md font-label text-label-md text-on-surface-muted text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="locator-table-body" class="divide-y divide-border-subtle"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 3: ESP32 NODES ==================== -->
+        <section id="view-esp32-nodes" hidden class="app-view flex flex-col gap-lg">
+          <div id="nodes-offline-banner" hidden class="bg-error-container border border-error-border rounded-lg p-base flex items-center justify-between gap-md">
+            <div class="flex items-center gap-md">
+              <span class="material-symbols-outlined text-[22px] text-error" aria-hidden="true">warning</span>
+              <div>
+                <div class="font-body text-body-strong text-on-error-container">ESP32 Reader Offline Detected</div>
+                <p id="nodes-offline-text" class="font-label text-label-md text-on-error-container">One or more RC522 nodes have not sent a heartbeat in over 2 minutes.</p>
+              </div>
+            </div>
+          </div>
+
+          <div id="nodes-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-base"></div>
+        </section>
+
+        <!-- ==================== VIEW 4: MOVEMENT LOGS ==================== -->
+        <section id="view-movement-logs" hidden class="app-view flex flex-col gap-lg">
+          <div class="bg-surface border border-border-subtle rounded-lg p-lg flex flex-wrap items-center justify-between gap-md">
+            <div class="flex flex-wrap items-center gap-md flex-1">
+              <div class="relative min-w-[220px] flex-1 max-w-sm">
+                <span class="material-symbols-outlined text-[18px] text-on-surface-muted absolute left-md top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+                <input id="logs-search" type="search" placeholder="Search logs by equipment, UID, room..." class="w-full rounded-md border border-border-subtle bg-canvas pl-2xl pr-md py-sm text-body-md text-on-surface focus:bg-surface focus:border-primary focus:ring-1 focus:ring-primary">
+              </div>
+              <select id="logs-room-filter" class="rounded-md border border-border-subtle bg-surface px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
+                <option value="ALL">All Rooms</option>
+              </select>
+              <select id="logs-type-filter" class="rounded-md border border-border-subtle bg-surface px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
+                <option value="ALL">All Event Types</option>
+                <option value="transfer">Room Transfer</option>
+                <option value="checkin">Check-in</option>
+                <option value="unregistered">Unregistered Tag</option>
+                <option value="registered">Newly Registered</option>
+              </select>
+            </div>
+            <button id="export-csv-btn" type="button" class="inline-flex items-center gap-xs px-base py-sm rounded-md border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle font-body text-body-strong transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
+              <span>Export CSV</span>
+            </button>
+          </div>
+
+          <div class="bg-surface border border-border-subtle rounded-lg overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-border-subtle bg-canvas">
+                    <th class="px-lg py-md font-label text-label-md text-on-surface-muted">Timestamp</th>
+                    <th class="px-lg py-md font-label text-label-md text-on-surface-muted">Equipment</th>
+                    <th class="px-lg py-md font-label text-label-md text-on-surface-muted">RFID Tag UID</th>
+                    <th class="px-lg py-md font-label text-label-md text-on-surface-muted">Movement / Room</th>
+                    <th class="px-lg py-md font-label text-label-md text-on-surface-muted">Event Type</th>
+                    <th class="px-lg py-md font-label text-label-md text-on-surface-muted text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="logs-table-body" class="divide-y divide-border-subtle"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 5: SETTINGS ==================== -->
+        <section id="view-settings" hidden class="app-view grid grid-cols-1 lg:grid-cols-2 gap-xl items-start">
+          <!-- Room Naming -->
+          <div class="bg-surface border border-border-subtle rounded-lg p-xl flex flex-col gap-base">
+            <header class="border-b border-border-subtle pb-md">
+              <h2 class="font-headline text-headline-md text-on-surface">Room Names (ROOM_1 – ROOM_5)</h2>
+              <p class="font-label text-label-md text-on-surface-muted">Customize display names for the 5 fixed ESP32 reader locations.</p>
+            </header>
+            <form id="rooms-settings-form" class="flex flex-col gap-md">
+              <div id="rooms-settings-fields" class="flex flex-col gap-md"></div>
+              <div class="flex items-center justify-end gap-sm pt-sm">
+                <button type="submit" class="px-base py-sm rounded-md bg-primary text-on-primary hover:bg-primary-hover font-body text-body-strong transition-colors duration-state-change">Save Room Names</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="flex flex-col gap-xl">
+            <!-- Demo Mode: Simulate RFID Tap -->
+            <div class="bg-surface border border-border-subtle rounded-lg p-xl flex flex-col gap-base">
+              <header class="border-b border-border-subtle pb-md">
+                <h2 class="font-headline text-headline-md text-on-surface">Demo Mode — Simulate RFID Tap</h2>
+                <p class="font-label text-label-md text-on-surface-muted">Test live SSE room transfers and unknown tag alerts without physical ESP32 hardware.</p>
+              </header>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-md">
+                <label class="flex flex-col gap-xs">
+                  <span class="font-label text-label-md text-on-surface">Target Room</span>
+                  <select id="sim-room-select" class="rounded-md border border-border-subtle bg-surface px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
+                    <option value="">Random Room</option>
+                  </select>
+                </label>
+                <label class="flex flex-col gap-xs">
+                  <span class="font-label text-label-md text-on-surface">Tap Scenario</span>
+                  <select id="sim-type-select" class="rounded-md border border-border-subtle bg-surface px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
+                    <option value="registered">Registered Equipment Transfer</option>
+                    <option value="unknown">Unknown / Unregistered Tag</option>
+                  </select>
+                </label>
+              </div>
+              <button type="button" id="simulate-tap-btn" class="inline-flex items-center justify-center gap-xs px-base py-sm rounded-md bg-primary text-on-primary hover:bg-primary-hover font-body text-body-strong transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">nfc</span>
+                <span>Simulate RFID Tap</span>
+              </button>
+            </div>
+
+            <!-- Alert Toggles -->
+            <div class="bg-surface border border-border-subtle rounded-lg p-xl flex flex-col gap-base">
+              <header class="border-b border-border-subtle pb-md">
+                <h2 class="font-headline text-headline-md text-on-surface">Alert &amp; UI Preferences</h2>
+                <p class="font-label text-label-md text-on-surface-muted">Saved locally in your browser.</p>
+              </header>
+              <label class="flex items-center justify-between gap-md cursor-pointer">
+                <span class="font-body text-body-md text-on-surface">Show toast notification on live RFID scan</span>
+                <input id="pref-toast-scan" type="checkbox" class="rounded border-border-strong text-primary focus:ring-primary">
+              </label>
+              <label class="flex items-center justify-between gap-md cursor-pointer">
+                <span class="font-body text-body-md text-on-surface">Highlight room card border on incoming transfer</span>
+                <input id="pref-flash-room" type="checkbox" class="rounded border-border-strong text-primary focus:ring-primary">
+              </label>
+              <label class="flex items-center justify-between gap-md cursor-pointer">
+                <span class="font-body text-body-md text-on-surface">Show amber alert on unregistered tag tap</span>
+                <input id="pref-unknown-alert" type="checkbox" class="rounded border-border-strong text-primary focus:ring-primary">
+              </label>
+            </div>
+
+            <!-- Live Server API URL -->
+            <div class="bg-surface border border-border-subtle rounded-lg p-xl flex flex-col gap-base">
+              <header class="border-b border-border-subtle pb-md">
+                <h2 class="font-headline text-headline-md text-on-surface">ESP32 API Endpoint</h2>
+                <p class="font-label text-label-md text-on-surface-muted">Point your ESP32 firmware `SERVER_BASE_URL` to this address.</p>
+              </header>
+              <div class="flex items-center gap-sm">
+                <input id="api-url-display" type="text" readonly class="flex-1 rounded-md border border-border-subtle bg-canvas px-md py-sm font-mono text-mono-md text-on-surface">
+                <button type="button" id="copy-api-url-btn" class="inline-flex items-center gap-xs px-md py-sm rounded-md border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle font-body text-body-strong">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">content_copy</span>
+                  <span>Copy</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Asset Detail Slide-Over Drawer -->
+  <div id="asset-drawer-backdrop" hidden class="fixed inset-0 z-50 bg-on-surface/40 flex justify-end">
+    <aside id="asset-drawer" class="w-full max-w-md bg-surface h-full shadow-xl border-l border-border-subtle flex flex-col justify-between overflow-y-auto">
+      <div class="p-xl flex flex-col gap-lg">
+        <header class="flex items-start justify-between gap-md border-b border-border-subtle pb-md">
+          <div>
+            <span id="drawer-asset-code" class="font-mono text-mono-sm text-primary bg-primary-container px-sm py-xs rounded-sm">EQ-101</span>
+            <h2 id="drawer-asset-name" class="font-headline text-headline-lg text-on-surface mt-xs">Equipment Name</h2>
+          </div>
+          <button type="button" id="close-drawer-btn" aria-label="Close drawer" class="inline-flex items-center justify-center w-8 h-8 rounded-md text-on-surface-muted hover:bg-surface-subtle">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </header>
+
+        <dl class="grid grid-cols-2 gap-md bg-canvas p-base rounded-lg border border-border-subtle">
+          <div>
+            <dt class="font-label text-label-md text-on-surface-muted">RFID Tag UID</dt>
+            <dd id="drawer-uid" class="font-mono text-mono-md text-on-surface mt-xs">—</dd>
+          </div>
+          <div>
+            <dt class="font-label text-label-md text-on-surface-muted">Status</dt>
+            <dd id="drawer-status" class="font-body text-body-strong text-on-surface mt-xs">—</dd>
+          </div>
+          <div>
+            <dt class="font-label text-label-md text-on-surface-muted">Current Room</dt>
+            <dd id="drawer-room" class="font-body text-body-strong text-on-surface mt-xs">—</dd>
+          </div>
+          <div>
+            <dt class="font-label text-label-md text-on-surface-muted">Category</dt>
+            <dd id="drawer-category" class="font-body text-body-md text-on-surface mt-xs">—</dd>
+          </div>
+        </dl>
+
+        <div class="flex flex-col gap-md">
+          <h3 class="font-headline text-headline-md text-on-surface">Movement Timeline</h3>
+          <ul id="drawer-timeline" class="flex flex-col gap-sm"></ul>
+        </div>
+      </div>
+
+      <footer class="p-xl border-t border-border-subtle flex items-center justify-between gap-sm bg-canvas">
+        <button type="button" id="drawer-delete-btn" class="px-base py-sm rounded-md border border-error-border bg-error-container text-on-error-container hover:opacity-90 font-body text-body-strong">Delete</button>
+        <button type="button" id="drawer-edit-btn" class="px-base py-sm rounded-md bg-primary text-on-primary hover:bg-primary-hover font-body text-body-strong">Edit Equipment</button>
+      </footer>
+    </aside>
+  </div>
+
+  <!-- Register / Edit Equipment Modal -->
+  <div id="register-modal" hidden class="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/40 p-base" role="dialog" aria-modal="true" aria-labelledby="register-modal-title">
+    <div class="bg-surface border border-border-subtle rounded-lg w-full max-w-lg p-xl shadow-xl flex flex-col gap-base">
+      <header class="flex items-center justify-between border-b border-border-subtle pb-md">
+        <h2 id="register-modal-title" class="font-headline text-headline-md text-on-surface">Register Equipment &amp; RFID Tag</h2>
+        <button type="button" id="close-register-btn" aria-label="Close modal" class="inline-flex items-center justify-center w-8 h-8 rounded-md text-on-surface-muted hover:bg-surface-subtle">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <form id="register-form" class="flex flex-col gap-base">
+        <input type="hidden" id="modal-edit-id" value="">
+        <div id="modal-error" hidden class="p-md rounded-md bg-error-container border border-error-border text-on-error-container font-label text-label-md"></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-base">
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-on-surface">Equipment Name</span>
+            <input id="modal-eq-name" type="text" required placeholder="e.g., Infusion Pump #08" class="rounded-md border border-border-subtle bg-surface px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
+          </label>
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-on-surface">Asset Code</span>
+            <input id="modal-asset-code" type="text" required placeholder="e.g., EQ-126" class="rounded-md border border-border-subtle bg-surface px-md py-sm font-mono text-mono-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
+          </label>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-base">
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-on-surface">Category</span>
+            <select id="modal-category" class="rounded-md border border-border-subtle bg-surface px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
+              <option value="Monitoring">Monitoring</option>
+              <option value="Life Support">Life Support</option>
+              <option value="Infusion">Infusion</option>
+              <option value="Diagnostics">Diagnostics</option>
+              <option value="Mobility">Mobility</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-on-surface">Status</span>
+            <select id="modal-status" class="rounded-md border border-border-subtle bg-surface px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
+              <option value="Available">Available</option>
+              <option value="In Use">In Use</option>
+              <option value="Maintenance">Maintenance</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-on-surface">Current Room</span>
+            <select id="modal-room" class="rounded-md border border-border-subtle bg-surface px-md py-sm text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary"></select>
+          </label>
+        </div>
+        <div class="flex flex-col gap-xs">
+          <span class="font-label text-label-md text-on-surface">RFID Tag UID (13.56 MHz)</span>
+          <div class="flex items-center gap-sm">
+            <input id="modal-rfid-uid" type="text" required placeholder="A4:3F:9C:12" class="flex-1 rounded-md border border-border-subtle bg-surface px-md py-sm font-mono text-mono-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
+            <button type="button" id="esp32-scan-toggle" class="inline-flex items-center gap-xs px-md py-sm rounded-md border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle font-body text-body-strong transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">sensors</span>
+              <span id="esp32-scan-label">Scan from ESP32</span>
+            </button>
+          </div>
+          <p id="esp32-scan-hint" hidden class="font-label text-label-md text-primary flex items-center gap-xs pt-xs">
+            <span class="w-2 h-2 rounded-full bg-primary animate-pulse" aria-hidden="true"></span>
+            Listening for next RFID tap on any room reader (ROOM_1–ROOM_5)...
+          </p>
+        </div>
+        <footer class="flex items-center justify-end gap-sm pt-md border-t border-border-subtle">
+          <button type="button" id="cancel-register-btn" class="px-base py-sm rounded-md border border-border-subtle bg-surface text-on-surface hover:bg-surface-subtle font-body text-body-strong">Cancel</button>
+          <button type="submit" id="modal-submit-btn" class="px-base py-sm rounded-md bg-primary text-on-primary hover:bg-primary-hover font-body text-body-strong">Save Equipment</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-xl right-xl z-50 flex flex-col gap-sm max-w-sm w-full pointer-events-none"></div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>

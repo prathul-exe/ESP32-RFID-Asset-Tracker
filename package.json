@@ -1,0 +1,25 @@
+{
+  "name": "medtrack-rfid",
+  "version": "1.0.0",
+  "description": "5-room medical equipment tracking system powered by 5x ESP32 + RC522 (13.56 MHz) RFID reader nodes",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "keywords": [
+    "esp32",
+    "rfid",
+    "rc522",
+    "medical-equipment",
+    "asset-tracking",
+    "express",
+    "sse"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  }
+}
